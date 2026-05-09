@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """
-QCM200 Real-time Monitoring GUI — polished Tkinter version
+QCM200 Real-time Monitoring GUI — Tkinter version
 
 Features
 - Real-time frequency and resistance monitoring from QCM200 via serial
 - Data logging to timestamped text files
 - Live plotting with robust auto-scaling
 - Detached snapshot viewer with independent axis controls and PNG export
-- Cleaner ttk/Tk layout: sidebar controls, metric cards, polished plot card
+- Tkinter layout with sidebar controls, metrics, and plot area
 
 Run:
-    python qcm_gui_polished.py
+    python QCM_GUI.py
 
 Dependencies:
     numpy, matplotlib, pyserial, tkinter
@@ -39,7 +39,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolb
 mpl.rcParams.update({
     "font.family": "sans-serif",
     "font.sans-serif": [
-        "Segoe UI", "Arial", "Helvetica", "DejaVu Sans", "Liberation Sans",
+        "Helvetica Neue", "Arial", "Helvetica", "DejaVu Sans", "Liberation Sans",
         "Nimbus Sans", "sans-serif"
     ],
     "pdf.fonttype": 42,
@@ -51,33 +51,58 @@ DEFAULT_SAVE_DIR = str(Path.home() / "Desktop")
 DEFAULT_BAUD_RATE = 9600
 DEFAULT_GATE_TIME = 1.0  # seconds
 
-SIDEBAR_W = 360
-WINDOW_SIZE = "1360x860"
+CTRL_W = 450
+WINDOW_SIZE = "1480x900"
 WINDOW_MIN = (1180, 760)
 
-# App palette
-C_BG = "#f4f7fb"
-C_SURFACE = "#ffffff"
-C_SIDEBAR = "#eef3f8"
-C_BORDER = "#d8e0ea"
-C_TEXT = "#172033"
-C_MUTED = "#687386"
-C_MUTED_2 = "#94a3b8"
-C_PRIMARY = "#2563eb"
-C_PRIMARY_DARK = "#1d4ed8"
-C_DANGER = "#dc2626"
-C_DANGER_DARK = "#b91c1c"
-C_SUCCESS = "#16a34a"
-C_WARNING = "#d97706"
-C_GRID = "#e6ebf1"
-C_FREQ = "#2563eb"
-C_RES = "#ef4444"
+# UI color tokens.
+C_BLUE = "#3E6AE1"
+C_BLUE_HOVER = "#3460D4"
+C_WHITE = "#FFFFFF"
+C_ASH = "#F4F4F4"
+C_CARBON = "#171A20"
+C_GRAPHITE = "#393C41"
+C_PEWTER = "#5C5E62"
+C_SILVER = "#8E8E8E"
+C_CLOUD = "#EEEEEE"
+C_PALE = "#D0D1D2"
+C_BG = "#F7F8FA"
+C_DANGER = "#C0392B"
+C_DANGER_DARK = "#A93226"
+C_SUCCESS_BG = "#ECFDF3"
+C_SUCCESS_FG = "#027A48"
+C_WARN_BG = "#FFF9E8"
+C_WARN_FG = "#8A5B00"
+C_BAD_BG = "#FFF1F0"
+C_BAD_FG = "#B42318"
+C_INFO_BG = "#EEF2FF"
 
-FONT_BODY = ("Segoe UI", 10)
-FONT_SMALL = ("Segoe UI", 9)
-FONT_TITLE = ("Segoe UI", 18, "bold")
-FONT_SECTION = ("Segoe UI", 11, "bold")
-FONT_METRIC = ("Segoe UI", 23, "bold")
+# Backward-compatible aliases used by the plotting/acquisition code.
+C_SURFACE = C_WHITE
+C_SIDEBAR = C_WHITE
+C_BORDER = C_CLOUD
+C_TEXT = C_CARBON
+C_MUTED = C_PEWTER
+C_MUTED_2 = C_SILVER
+C_PRIMARY = C_BLUE
+C_PRIMARY_DARK = C_BLUE_HOVER
+C_WARNING = C_WARN_FG
+C_GRID = C_CLOUD
+C_FREQ = C_BLUE
+C_RES = C_DANGER
+
+FONT_BODY = ("Helvetica Neue", 10)
+FONT_SMALL = ("Helvetica Neue", 9)
+FONT_TINY = ("Helvetica Neue", 8)
+FONT_NAV = ("Helvetica Neue", 9)
+FONT_NAV_BRAND = ("Helvetica Neue", 10, "bold")
+FONT_TITLE = ("Helvetica Neue", 22)
+FONT_SUBTITLE = ("Helvetica Neue", 10)
+FONT_SECTION = ("Helvetica Neue", 8, "bold")
+FONT_CARD_TITLE = ("Helvetica Neue", 11, "bold")
+FONT_METRIC = ("Helvetica Neue", 28, "bold")
+FONT_MONO = ("Menlo", 9)
+
 
 
 # --------------------------- QCM200 Instrument ---------------------------
@@ -211,7 +236,7 @@ class QCM200MonitorGUI(tk.Tk):
         self.status_var = tk.StringVar(value="Ready. Select a serial port and connect to QCM200.")
         self.connection_state_var = tk.StringVar(value="Disconnected")
         self.device_id_var = tk.StringVar(value="—")
-        self.log_state_var = tk.StringVar(value="OFF")
+        self.log_state_var = tk.StringVar(value="LOG OFF")
         self.log_file_var = tk.StringVar(value="—")
 
         self.freq_value_var = tk.StringVar(value="—")
@@ -251,177 +276,203 @@ class QCM200MonitorGUI(tk.Tk):
         self.option_add("*Font", FONT_BODY)
         self.option_add("*TCombobox*Listbox.font", FONT_BODY)
 
-        self.style.configure(".", font=FONT_BODY, background=C_BG, foreground=C_TEXT)
+        self.style.configure(".", font=FONT_BODY, background=C_BG, foreground=C_GRAPHITE)
         self.style.configure("App.TFrame", background=C_BG)
-        self.style.configure("Sidebar.TFrame", background=C_SIDEBAR)
-        self.style.configure("Card.TFrame", background=C_SURFACE)
-        self.style.configure("Toolbar.TFrame", background=C_SURFACE)
+        self.style.configure("Shell.TFrame", background=C_BG)
+        self.style.configure("Sidebar.TFrame", background=C_WHITE)
+        self.style.configure("Card.TFrame", background=C_WHITE)
+        self.style.configure("CardAsh.TFrame", background=C_ASH)
+        self.style.configure("Toolbar.TFrame", background=C_WHITE)
 
-        self.style.configure("TLabel", background=C_BG, foreground=C_TEXT)
-        self.style.configure("Card.TLabel", background=C_SURFACE, foreground=C_TEXT)
-        self.style.configure("Muted.TLabel", background=C_SURFACE, foreground=C_MUTED, font=FONT_SMALL)
-        self.style.configure("SidebarMuted.TLabel", background=C_SIDEBAR, foreground=C_MUTED, font=FONT_SMALL)
-        self.style.configure("Title.TLabel", background=C_BG, foreground=C_TEXT, font=FONT_TITLE)
-        self.style.configure("Subtitle.TLabel", background=C_BG, foreground=C_MUTED, font=FONT_BODY)
-        self.style.configure("Section.TLabel", background=C_SURFACE, foreground=C_TEXT, font=FONT_SECTION)
-        self.style.configure("Metric.TLabel", background=C_SURFACE, foreground=C_TEXT, font=FONT_METRIC)
-        self.style.configure("MetricName.TLabel", background=C_SURFACE, foreground=C_MUTED, font=FONT_SMALL)
-        self.style.configure("MetricUnit.TLabel", background=C_SURFACE, foreground=C_MUTED_2, font=FONT_SMALL)
+        self.style.configure("TLabel", background=C_BG, foreground=C_GRAPHITE)
+        self.style.configure("Card.TLabel", background=C_WHITE, foreground=C_GRAPHITE, font=FONT_BODY)
+        self.style.configure("CardTitle.TLabel", background=C_WHITE, foreground=C_CARBON, font=FONT_CARD_TITLE)
+        self.style.configure("Muted.TLabel", background=C_WHITE, foreground=C_PEWTER, font=FONT_SMALL)
+        self.style.configure("Silver.TLabel", background=C_WHITE, foreground=C_SILVER, font=FONT_SMALL)
+        self.style.configure("SidebarMuted.TLabel", background=C_WHITE, foreground=C_PEWTER, font=FONT_SMALL)
+        self.style.configure("Title.TLabel", background=C_BG, foreground=C_CARBON, font=FONT_TITLE)
+        self.style.configure("Subtitle.TLabel", background=C_BG, foreground=C_PEWTER, font=FONT_SUBTITLE)
+        self.style.configure("Section.TLabel", background=C_WHITE, foreground=C_SILVER, font=FONT_SECTION)
+        self.style.configure("SectionAsh.TLabel", background=C_ASH, foreground=C_PEWTER, font=FONT_SECTION)
+        self.style.configure("Metric.TLabel", background=C_WHITE, foreground=C_CARBON, font=FONT_METRIC)
+        self.style.configure("MetricName.TLabel", background=C_WHITE, foreground=C_SILVER, font=FONT_SECTION)
+        self.style.configure("MetricUnit.TLabel", background=C_WHITE, foreground=C_PEWTER, font=FONT_SMALL)
+        self.style.configure("Mono.TLabel", background=C_WHITE, foreground=C_PEWTER, font=FONT_MONO)
+        self.style.configure("Status.TLabel", background=C_WHITE, foreground=C_SILVER, font=FONT_SMALL)
 
         self.style.configure(
             "TEntry",
-            fieldbackground="#ffffff",
-            bordercolor=C_BORDER,
-            lightcolor=C_BORDER,
-            darkcolor=C_BORDER,
-            padding=5,
+            fieldbackground=C_WHITE,
+            foreground=C_CARBON,
+            bordercolor=C_PALE,
+            lightcolor=C_PALE,
+            darkcolor=C_PALE,
+            insertcolor=C_CARBON,
+            padding=(8, 5),
+        )
+        self.style.map(
+            "TEntry",
+            bordercolor=[("focus", C_BLUE)],
+            lightcolor=[("focus", C_BLUE)],
+            darkcolor=[("focus", C_BLUE)],
         )
         self.style.configure(
             "TCombobox",
-            fieldbackground="#ffffff",
-            background="#ffffff",
-            bordercolor=C_BORDER,
-            arrowcolor=C_MUTED,
-            padding=4,
+            fieldbackground=C_WHITE,
+            background=C_WHITE,
+            foreground=C_CARBON,
+            bordercolor=C_PALE,
+            lightcolor=C_PALE,
+            darkcolor=C_PALE,
+            arrowcolor=C_PEWTER,
+            padding=(8, 4),
+        )
+        self.style.map(
+            "TCombobox",
+            bordercolor=[("focus", C_BLUE)],
+            lightcolor=[("focus", C_BLUE)],
+            darkcolor=[("focus", C_BLUE)],
+            fieldbackground=[("readonly", C_WHITE)],
+            foreground=[("readonly", C_CARBON)],
         )
 
         self.style.configure(
             "Primary.TButton",
-            background=C_PRIMARY,
-            foreground="#ffffff",
+            background=C_BLUE,
+            foreground=C_WHITE,
             borderwidth=0,
             focusthickness=0,
-            padding=(12, 8),
+            padding=(16, 7),
+            font=("Helvetica Neue", 10),
         )
         self.style.map(
             "Primary.TButton",
-            background=[("active", C_PRIMARY_DARK), ("disabled", "#a8b5ca")],
-            foreground=[("disabled", "#f8fafc")],
+            background=[("active", C_BLUE_HOVER), ("disabled", C_PALE)],
+            foreground=[("disabled", C_WHITE)],
         )
-
-        self.style.configure(
-            "Danger.TButton",
-            background=C_DANGER,
-            foreground="#ffffff",
-            borderwidth=0,
-            focusthickness=0,
-            padding=(12, 8),
-        )
-        self.style.map(
-            "Danger.TButton",
-            background=[("active", C_DANGER_DARK), ("disabled", "#d2a1a1")],
-            foreground=[("disabled", "#ffffff")],
-        )
-
         self.style.configure(
             "Secondary.TButton",
-            background="#e8eef6",
-            foreground=C_TEXT,
-            borderwidth=0,
+            background=C_WHITE,
+            foreground=C_GRAPHITE,
+            borderwidth=1,
+            bordercolor=C_PALE,
             focusthickness=0,
-            padding=(12, 8),
+            padding=(12, 6),
+            font=("Helvetica Neue", 9),
         )
         self.style.map(
             "Secondary.TButton",
-            background=[("active", "#dde6f1"), ("disabled", "#edf2f7")],
-            foreground=[("disabled", C_MUTED_2)],
+            background=[("active", C_ASH), ("disabled", C_WHITE)],
+            foreground=[("disabled", C_SILVER)],
+            bordercolor=[("active", C_PEWTER), ("disabled", C_CLOUD)],
         )
-
+        self.style.configure(
+            "Danger.TButton",
+            background=C_WHITE,
+            foreground="#8F3030",
+            borderwidth=1,
+            bordercolor="#E8CACA",
+            focusthickness=0,
+            padding=(12, 6),
+            font=("Helvetica Neue", 9, "bold"),
+        )
+        self.style.map(
+            "Danger.TButton",
+            background=[("active", "#FFF4F4"), ("disabled", C_WHITE)],
+            foreground=[("active", "#7A2323"), ("disabled", C_SILVER)],
+            bordercolor=[("active", "#D7AAAA"), ("disabled", C_CLOUD)],
+        )
         self.style.configure(
             "Ghost.TButton",
-            background=C_SURFACE,
-            foreground=C_PRIMARY,
-            borderwidth=0,
+            background=C_WHITE,
+            foreground=C_GRAPHITE,
+            borderwidth=1,
+            bordercolor="#D7DCE6",
             focusthickness=0,
-            padding=(8, 6),
+            padding=(10, 5),
+            font=("Helvetica Neue", 9, "bold"),
         )
-        self.style.map("Ghost.TButton", background=[("active", "#eff6ff")])
+        self.style.map(
+            "Ghost.TButton",
+            background=[("active", C_ASH)],
+            bordercolor=[("active", "#C2C8D4")],
+            foreground=[("active", C_CARBON)],
+        )
 
-        # Compact status badges
         for name, bg, fg in [
-            ("PillNeutral.TLabel", "#e2e8f0", "#334155"),
-            ("PillGood.TLabel", "#dcfce7", "#166534"),
-            ("PillWarn.TLabel", "#fef3c7", "#92400e"),
-            ("PillBad.TLabel", "#fee2e2", "#991b1b"),
-            ("PillBlue.TLabel", "#dbeafe", "#1e40af"),
+            ("PillNeutral.TLabel", C_ASH, C_PEWTER),
+            ("PillGood.TLabel", C_SUCCESS_BG, C_SUCCESS_FG),
+            ("PillWarn.TLabel", C_WARN_BG, C_WARN_FG),
+            ("PillBad.TLabel", C_BAD_BG, C_BAD_FG),
+            ("PillBlue.TLabel", C_INFO_BG, C_BLUE),
         ]:
-            self.style.configure(name, background=bg, foreground=fg, font=("Segoe UI", 9, "bold"), padding=(8, 3))
+            self.style.configure(name, background=bg, foreground=fg, font=("Helvetica Neue", 8, "bold"), padding=(7, 2))
 
     # ---------- Layout helpers ----------
-    def _card(self, parent: tk.Widget, padding: Tuple[int, int, int, int] = (14, 12, 14, 12)) -> Tuple[tk.Frame, ttk.Frame]:
+    def _card(self, parent: tk.Widget, padding: Tuple[int, int, int, int] = (12, 10, 12, 10)) -> Tuple[tk.Frame, ttk.Frame]:
         outer = tk.Frame(
             parent,
-            bg=C_SURFACE,
+            bg=C_WHITE,
             bd=0,
             highlightthickness=1,
-            highlightbackground=C_BORDER,
-            highlightcolor=C_BORDER,
+            highlightbackground=C_CLOUD,
+            highlightcolor=C_CLOUD,
         )
         inner = ttk.Frame(outer, style="Card.TFrame", padding=padding)
         inner.pack(fill="both", expand=True)
         return outer, inner
 
     def _section_title(self, parent: tk.Widget, text: str, subtitle: Optional[str] = None) -> None:
-        ttk.Label(parent, text=text, style="Section.TLabel").pack(anchor="w")
+        ttk.Label(parent, text=text.upper(), style="Section.TLabel").pack(anchor="w")
         if subtitle:
-            ttk.Label(parent, text=subtitle, style="Muted.TLabel", wraplength=290).pack(anchor="w", pady=(2, 10))
+            ttk.Label(parent, text=subtitle, style="Muted.TLabel", wraplength=390).pack(anchor="w", pady=(5, 10))
         else:
-            ttk.Frame(parent, height=8, style="Card.TFrame").pack(fill="x")
+            ttk.Frame(parent, height=7, style="Card.TFrame").pack(fill="x")
 
     def _kv_row(self, parent: tk.Widget, row: int, key: str, var: tk.StringVar, *, badge: bool = False) -> ttk.Label:
-        ttk.Label(parent, text=key, style="Muted.TLabel").grid(row=row, column=0, sticky="w", pady=4)
+        ttk.Label(parent, text=key, style="Muted.TLabel").grid(row=row, column=0, sticky="w", pady=5)
         style = "PillNeutral.TLabel" if badge else "Card.TLabel"
-        lbl = ttk.Label(parent, textvariable=var, style=style, wraplength=205)
-        lbl.grid(row=row, column=1, sticky="e", pady=4, padx=(8, 0))
+        lbl = ttk.Label(parent, textvariable=var, style=style, wraplength=300)
+        lbl.grid(row=row, column=1, sticky="e", pady=5, padx=(8, 0))
         return lbl
+
+    def _separator(self, parent: tk.Widget, pady: Tuple[int, int] = (10, 10)) -> None:
+        tk.Frame(parent, bg=C_CLOUD, height=1).pack(fill="x", pady=pady)
 
     # ---------- Build UI ----------
     def _build_layout(self) -> None:
         self.grid_rowconfigure(0, weight=1)
-        self.grid_columnconfigure(0, minsize=SIDEBAR_W, weight=0)
-        self.grid_columnconfigure(1, weight=1)
+        self.grid_columnconfigure(0, weight=1)
 
-        self.sidebar = ttk.Frame(self, style="Sidebar.TFrame", padding=(16, 16, 16, 16))
+        self.shell = ttk.Frame(self, style="Shell.TFrame")
+        self.shell.grid(row=0, column=0, sticky="nsew")
+        self.shell.grid_rowconfigure(0, weight=1)
+        self.shell.grid_columnconfigure(0, minsize=CTRL_W, weight=0)
+        self.shell.grid_columnconfigure(1, weight=1)
+
+        self.sidebar = ttk.Frame(self.shell, style="Sidebar.TFrame", padding=(14, 16, 14, 16))
         self.sidebar.grid(row=0, column=0, sticky="nsew")
-        self.sidebar.configure(width=SIDEBAR_W)
+        self.sidebar.configure(width=CTRL_W)
         self.sidebar.grid_propagate(False)
 
-        self.main = ttk.Frame(self, style="App.TFrame", padding=(18, 16, 18, 14))
+        self.main = ttk.Frame(self.shell, style="App.TFrame", padding=(22, 20, 22, 14))
         self.main.grid(row=0, column=1, sticky="nsew")
         self.main.grid_columnconfigure(0, weight=1)
         self.main.grid_rowconfigure(2, weight=1)
 
+
     def _build_sidebar(self) -> None:
-        # Brand header
-        header = ttk.Frame(self.sidebar, style="Sidebar.TFrame")
-        header.pack(fill="x", pady=(0, 14))
-
-        logo = tk.Label(
-            header,
-            text="Q",
-            bg=C_PRIMARY,
-            fg="white",
-            width=3,
-            height=1,
-            font=("Segoe UI", 16, "bold"),
-            relief="flat",
-        )
-        logo.pack(side="left", padx=(0, 10))
-
-        title_box = ttk.Frame(header, style="Sidebar.TFrame")
-        title_box.pack(side="left", fill="x", expand=True)
+        # Intro card
+        card, body = self._card(self.sidebar, padding=(12, 12, 12, 12))
+        card.pack(fill="x", pady=(0, 12))
+        ttk.Label(body, text="ACQUISITION CONTROL", style="Section.TLabel").pack(anchor="w")
+        ttk.Label(body, text="QCM200 serial console", style="CardTitle.TLabel").pack(anchor="w", pady=(6, 2))
         ttk.Label(
-            title_box,
-            text="QCM200 Monitor",
-            background=C_SIDEBAR,
-            foreground=C_TEXT,
-            font=("Segoe UI", 15, "bold"),
+            body,
+            text="Configure the RS232 connection, start/stop logging, and freeze clean snapshots for export.",
+            style="Muted.TLabel",
+            wraplength=390,
         ).pack(anchor="w")
-        ttk.Label(
-            title_box,
-            text="Serial acquisition console",
-            style="SidebarMuted.TLabel",
-        ).pack(anchor="w", pady=(1, 0))
 
         # Device setup card
         card, body = self._card(self.sidebar)
@@ -430,10 +481,10 @@ class QCM200MonitorGUI(tk.Tk):
 
         ttk.Label(body, text="Serial Port", style="Muted.TLabel").pack(anchor="w")
         port_row = ttk.Frame(body, style="Card.TFrame")
-        port_row.pack(fill="x", pady=(3, 8))
+        port_row.pack(fill="x", pady=(4, 8))
         self.port_combo = ttk.Combobox(port_row, textvariable=self.port_var, state="readonly")
         self.port_combo.pack(side="left", fill="x", expand=True)
-        ttk.Button(port_row, text="↻", style="Ghost.TButton", width=3, command=self.refresh_ports).pack(side="left", padx=(6, 0))
+        ttk.Button(port_row, text="Refresh", style="Ghost.TButton", command=self.refresh_ports).pack(side="left", padx=(6, 0))
 
         fields = ttk.Frame(body, style="Card.TFrame")
         fields.pack(fill="x", pady=(0, 10))
@@ -441,11 +492,11 @@ class QCM200MonitorGUI(tk.Tk):
         fields.grid_columnconfigure(3, weight=1)
 
         ttk.Label(fields, text="Baud", style="Muted.TLabel").grid(row=0, column=0, sticky="w", padx=(0, 6))
-        self.baud_entry = ttk.Entry(fields, textvariable=self.baud_var, width=9)
+        self.baud_entry = ttk.Entry(fields, textvariable=self.baud_var, width=10)
         self.baud_entry.grid(row=0, column=1, sticky="ew", padx=(0, 10))
 
         ttk.Label(fields, text="Gate (s)", style="Muted.TLabel").grid(row=0, column=2, sticky="w", padx=(0, 6))
-        self.gate_entry = ttk.Entry(fields, textvariable=self.gate_var, width=9)
+        self.gate_entry = ttk.Entry(fields, textvariable=self.gate_var, width=10)
         self.gate_entry.grid(row=0, column=3, sticky="ew")
 
         btns = ttk.Frame(body, style="Card.TFrame")
@@ -453,11 +504,11 @@ class QCM200MonitorGUI(tk.Tk):
         btns.grid_columnconfigure(0, weight=1)
         btns.grid_columnconfigure(1, weight=1)
         self.connect_btn = ttk.Button(btns, text="Connect", style="Primary.TButton", command=self.connect_device)
-        self.connect_btn.grid(row=0, column=0, sticky="ew", padx=(0, 5))
+        self.connect_btn.grid(row=0, column=0, sticky="ew", padx=(0, 4))
         self.disconnect_btn = ttk.Button(btns, text="Disconnect", style="Secondary.TButton", command=self.disconnect_device)
-        self.disconnect_btn.grid(row=0, column=1, sticky="ew", padx=(5, 0))
+        self.disconnect_btn.grid(row=0, column=1, sticky="ew", padx=(4, 0))
 
-        # Device info card
+        # Session card
         card, body = self._card(self.sidebar)
         card.pack(fill="x", pady=(0, 12))
         self._section_title(body, "Session")
@@ -479,30 +530,24 @@ class QCM200MonitorGUI(tk.Tk):
         log_btns.pack(fill="x")
         log_btns.grid_columnconfigure(0, weight=1)
         log_btns.grid_columnconfigure(1, weight=1)
-        self.start_log_btn = ttk.Button(log_btns, text="Start", style="Primary.TButton", command=self.start_logging)
-        self.start_log_btn.grid(row=0, column=0, sticky="ew", padx=(0, 5))
+        self.start_log_btn = ttk.Button(log_btns, text="Start Logging", style="Primary.TButton", command=self.start_logging)
+        self.start_log_btn.grid(row=0, column=0, sticky="ew", padx=(0, 4))
         self.stop_log_btn = ttk.Button(log_btns, text="Stop", style="Danger.TButton", command=self.stop_logging)
-        self.stop_log_btn.grid(row=0, column=1, sticky="ew", padx=(5, 0))
+        self.stop_log_btn.grid(row=0, column=1, sticky="ew", padx=(4, 0))
 
         # Data tools card
         card, body = self._card(self.sidebar)
         card.pack(fill="x", pady=(0, 12))
         self._section_title(body, "Tools", "Clear the live chart or freeze a snapshot for detailed inspection.")
-
         self.snapshot_btn = ttk.Button(body, text="Take Snapshot", style="Secondary.TButton", command=self.take_snapshot)
-        self.snapshot_btn.pack(fill="x", pady=(0, 8))
+        self.snapshot_btn.pack(fill="x", pady=(0, 7))
         self.clear_btn = ttk.Button(body, text="Clear Live Data", style="Secondary.TButton", command=self.clear_data)
         self.clear_btn.pack(fill="x")
 
-        # Footer tip
         footer = ttk.Frame(self.sidebar, style="Sidebar.TFrame")
         footer.pack(side="bottom", fill="x", pady=(8, 0))
-        ttk.Label(
-            footer,
-            text="Tip: Snapshot opens in a detached viewer with independent X/Y controls.",
-            style="SidebarMuted.TLabel",
-            wraplength=310,
-        ).pack(anchor="w")
+        ttk.Label(footer, text="STATUS", style="Section.TLabel").pack(anchor="w")
+        ttk.Label(footer, textvariable=self.status_var, style="SidebarMuted.TLabel", wraplength=400).pack(anchor="w", pady=(5, 0))
 
     def _build_main(self) -> None:
         self._build_header()
@@ -517,35 +562,25 @@ class QCM200MonitorGUI(tk.Tk):
         left = ttk.Frame(header, style="App.TFrame")
         left.grid(row=0, column=0, sticky="w")
         ttk.Label(left, text="QCM200 Real-time Monitor", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(
-            left,
-            text="Frequency and motional resistance acquisition",
-            style="Subtitle.TLabel",
-        ).pack(anchor="w", pady=(2, 0))
+        ttk.Label(left, text="Frequency and motional resistance acquisition", style="Subtitle.TLabel").pack(anchor="w", pady=(3, 0))
 
-        status_card = tk.Frame(
-            header,
-            bg=C_SURFACE,
-            bd=0,
-            highlightthickness=1,
-            highlightbackground=C_BORDER,
-            highlightcolor=C_BORDER,
-        )
+        status_card = tk.Frame(header, bg=C_WHITE, bd=0, highlightthickness=1, highlightbackground=C_CLOUD, highlightcolor=C_CLOUD)
         status_card.grid(row=0, column=1, sticky="e")
-        status_inner = ttk.Frame(status_card, style="Card.TFrame", padding=(12, 9, 12, 9))
+        status_inner = ttk.Frame(status_card, style="Card.TFrame", padding=(14, 8, 14, 8))
         status_inner.pack(fill="both", expand=True)
-        ttk.Label(status_inner, text="Status", style="MetricName.TLabel").pack(anchor="w")
-        ttk.Label(status_inner, textvariable=self.status_var, style="Card.TLabel", wraplength=430).pack(anchor="w", pady=(2, 0))
+        ttk.Label(status_inner, text="STATUS", style="Section.TLabel").pack(anchor="w")
+        ttk.Label(status_inner, textvariable=self.status_var, style="Card.TLabel", wraplength=430).pack(anchor="w", pady=(3, 0))
 
     def _metric_card(self, parent: tk.Widget, col: int, title: str, value_var: tk.StringVar, unit: str) -> None:
-        card, body = self._card(parent, padding=(14, 12, 14, 12))
-        card.grid(row=0, column=col, sticky="nsew", padx=(0 if col == 0 else 8, 0))
+        card, body = self._card(parent, padding=(16, 14, 16, 14))
+        card.grid(row=0, column=col, sticky="nsew", padx=(0 if col == 0 else 10, 0))
         parent.grid_columnconfigure(col, weight=1, uniform="metrics")
-        ttk.Label(body, text=title, style="MetricName.TLabel").pack(anchor="w")
+        ttk.Label(body, text=title.upper(), style="MetricName.TLabel").pack(anchor="w")
         row = ttk.Frame(body, style="Card.TFrame")
-        row.pack(fill="x", pady=(6, 0))
+        row.pack(fill="x", pady=(7, 0))
         ttk.Label(row, textvariable=value_var, style="Metric.TLabel").pack(side="left", anchor="s")
-        ttk.Label(row, text=unit, style="MetricUnit.TLabel").pack(side="left", anchor="s", padx=(7, 0), pady=(0, 5))
+        if unit:
+            ttk.Label(row, text=unit, style="MetricUnit.TLabel").pack(side="left", anchor="s", padx=(7, 0), pady=(0, 5))
 
     def _build_metric_row(self) -> None:
         row = ttk.Frame(self.main, style="App.TFrame")
@@ -561,21 +596,23 @@ class QCM200MonitorGUI(tk.Tk):
         body.grid_columnconfigure(0, weight=1)
         body.grid_rowconfigure(2, weight=1)
 
-        top = ttk.Frame(body, style="Card.TFrame", padding=(14, 12, 14, 8))
+        top = ttk.Frame(body, style="CardAsh.TFrame", padding=(14, 8, 14, 8))
         top.grid(row=0, column=0, sticky="ew")
         top.grid_columnconfigure(0, weight=1)
-        ttk.Label(top, text="Live Signal", style="Section.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(top, text="LIVE SIGNAL", style="SectionAsh.TLabel").grid(row=0, column=0, sticky="w")
         ttk.Button(top, text="Autoscale", style="Ghost.TButton", command=self.autoscale_main_plot).grid(row=0, column=1, sticky="e")
 
-        toolbar_frame = ttk.Frame(body, style="Toolbar.TFrame", padding=(8, 0, 8, 6))
-        toolbar_frame.grid(row=1, column=0, sticky="ew")
+        tk.Frame(body, bg=C_CLOUD, height=1).grid(row=1, column=0, sticky="ew")
 
-        plot_frame = ttk.Frame(body, style="Card.TFrame", padding=(10, 0, 10, 0))
+        plot_frame = ttk.Frame(body, style="Card.TFrame", padding=(14, 10, 14, 0))
         plot_frame.grid(row=2, column=0, sticky="nsew")
         plot_frame.grid_columnconfigure(0, weight=1)
-        plot_frame.grid_rowconfigure(0, weight=1)
+        plot_frame.grid_rowconfigure(1, weight=1)
 
-        self.fig = plt.Figure(figsize=(9.2, 5.4), dpi=100, facecolor=C_SURFACE)
+        toolbar_frame = ttk.Frame(plot_frame, style="Toolbar.TFrame")
+        toolbar_frame.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+
+        self.fig = plt.Figure(figsize=(9.2, 5.4), dpi=100, facecolor=C_WHITE)
         self.ax_freq, self.ax_res = self.fig.subplots(2, 1, sharex=True)
         self._style_axis(self.ax_freq)
         self._style_axis(self.ax_res)
@@ -584,14 +621,14 @@ class QCM200MonitorGUI(tk.Tk):
         self.ax_res.set_ylabel("Resistance (Ω)")
         self.ax_res.set_xlabel("Time (s)")
 
-        self.line_freq, = self.ax_freq.plot([], [], color=C_FREQ, lw=1.8, label="Frequency")
-        self.line_res, = self.ax_res.plot([], [], color=C_RES, lw=1.8, label="Resistance")
-        self.ax_freq.legend(loc="upper right", frameon=False, fontsize=9)
-        self.ax_res.legend(loc="upper right", frameon=False, fontsize=9)
+        self.line_freq, = self.ax_freq.plot([], [], color=C_FREQ, lw=1.6, label="Frequency")
+        self.line_res, = self.ax_res.plot([], [], color=C_RES, lw=1.6, label="Resistance")
+        self.ax_freq.legend(loc="upper right", frameon=False, fontsize=8)
+        self.ax_res.legend(loc="upper right", frameon=False, fontsize=8)
         self.fig.subplots_adjust(left=0.075, right=0.985, top=0.965, bottom=0.11, hspace=0.18)
 
         self.canvas = FigureCanvasTkAgg(self.fig, master=plot_frame)
-        self.canvas.get_tk_widget().grid(row=0, column=0, sticky="nsew")
+        self.canvas.get_tk_widget().grid(row=1, column=0, sticky="nsew")
 
         toolbar = NavigationToolbar2Tk(self.canvas, toolbar_frame, pack_toolbar=False)
         toolbar.update()
@@ -600,27 +637,34 @@ class QCM200MonitorGUI(tk.Tk):
 
         status = ttk.Frame(body, style="Card.TFrame", padding=(14, 7, 14, 11))
         status.grid(row=3, column=0, sticky="ew")
-        ttk.Label(status, textvariable=self.plot_status_var, style="Muted.TLabel").pack(anchor="w")
+        ttk.Label(status, textvariable=self.plot_status_var, style="Status.TLabel").pack(anchor="w")
 
     # ---------- Plot styling ----------
     def _polish_toolbar(self, toolbar: NavigationToolbar2Tk) -> None:
         try:
-            toolbar.configure(background=C_SURFACE)
+            toolbar.configure(background=C_WHITE)
             for child in toolbar.winfo_children():
-                child.configure(background=C_SURFACE)
+                child.configure(background=C_WHITE)
+                if hasattr(child, "configure"):
+                    try:
+                        child.configure(relief="flat", bd=0)
+                    except tk.TclError:
+                        pass
         except tk.TclError:
             pass
 
     def _style_axis(self, ax: plt.Axes) -> None:
-        ax.set_facecolor(C_SURFACE)
-        ax.grid(True, color=C_GRID, linewidth=0.8)
+        ax.set_facecolor(C_WHITE)
+        ax.grid(True, color=C_CLOUD, linewidth=0.8)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
-        ax.spines["left"].set_color(C_BORDER)
-        ax.spines["bottom"].set_color(C_BORDER)
-        ax.tick_params(colors=C_MUTED, labelsize=9)
-        ax.yaxis.label.set_color(C_MUTED)
-        ax.xaxis.label.set_color(C_MUTED)
+        ax.spines["left"].set_color(C_PALE)
+        ax.spines["bottom"].set_color(C_PALE)
+        ax.tick_params(colors=C_PEWTER, labelsize=8)
+        ax.yaxis.label.set_color(C_PEWTER)
+        ax.xaxis.label.set_color(C_PEWTER)
+        ax.yaxis.label.set_size(9)
+        ax.xaxis.label.set_size(9)
 
     @staticmethod
     def _finite_limits(values: np.ndarray, default_span: float) -> Optional[Tuple[float, float]]:
@@ -761,10 +805,15 @@ class QCM200MonitorGUI(tk.Tk):
             "blue": "PillBlue.TLabel",
         }.get(level, "PillNeutral.TLabel")
         self.connection_badge.configure(style=style)
+        if hasattr(self, "nav_connection_badge"):
+            self.nav_connection_badge.configure(style=style)
 
     def _set_logging_state(self, active: bool) -> None:
-        self.log_state_var.set("ON" if active else "OFF")
-        self.log_badge.configure(style="PillGood.TLabel" if active else "PillNeutral.TLabel")
+        self.log_state_var.set("LOG ON" if active else "LOG OFF")
+        style = "PillGood.TLabel" if active else "PillNeutral.TLabel"
+        self.log_badge.configure(style=style)
+        if hasattr(self, "nav_log_badge"):
+            self.nav_log_badge.configure(style=style)
 
     def _update_button_states(self) -> None:
         connected = self.qcm is not None and self.qcm.is_connected()
@@ -956,14 +1005,14 @@ class QCM200MonitorGUI(tk.Tk):
 
         win = tk.Toplevel(self)
         win.title("QCM200 Snapshot Viewer")
-        win.geometry("1120x680")
-        win.minsize(960, 600)
+        win.geometry("1220x720")
+        win.minsize(1040, 620)
         win.configure(bg=C_BG)
         win.protocol("WM_DELETE_WINDOW", self._close_snapshot_window)
         self.snapshot_window = win
 
         win.grid_columnconfigure(0, weight=1)
-        win.grid_columnconfigure(1, minsize=320, weight=0)
+        win.grid_columnconfigure(1, minsize=380, weight=0)
         win.grid_rowconfigure(0, weight=1)
 
         plot_card, plot_body = self._card(win, padding=(0, 0, 0, 0))
@@ -971,10 +1020,10 @@ class QCM200MonitorGUI(tk.Tk):
         plot_body.grid_columnconfigure(0, weight=1)
         plot_body.grid_rowconfigure(2, weight=1)
 
-        head = ttk.Frame(plot_body, style="Card.TFrame", padding=(14, 12, 14, 8))
+        head = ttk.Frame(plot_body, style="CardAsh.TFrame", padding=(14, 8, 14, 8))
         head.grid(row=0, column=0, sticky="ew")
         head.grid_columnconfigure(0, weight=1)
-        ttk.Label(head, text="Frozen Snapshot", style="Section.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(head, text="FROZEN SNAPSHOT", style="SectionAsh.TLabel").grid(row=0, column=0, sticky="w")
         ttk.Button(head, text="Save PNG", style="Ghost.TButton", command=self.save_snapshot_png).grid(row=0, column=1, sticky="e")
 
         toolbar_frame = ttk.Frame(plot_body, style="Toolbar.TFrame", padding=(8, 0, 8, 6))
